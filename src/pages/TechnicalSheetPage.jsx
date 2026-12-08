@@ -34,8 +34,8 @@ const REFERENCE_ROWS = [
 const VIEW_LABELS = { front: 'Frente', back: 'Costas', combined: 'Vista adicional', final: 'Arte final' };
 
 function safeImageSource(logo) {
-  return logo?.printUrl
-    || logo?.processedHighResUrl
+  return logo?.processedHighResUrl
+    || logo?.printUrl
     || logo?.highResUrl
     || logo?.processedUrl
     || logo?.storageUrl
@@ -140,7 +140,14 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
     const saved = await save({ silent: true });
     if (!saved) return;
     setMessage('Ficha salva. Abrindo impressão…');
-    window.setTimeout(() => window.print(), 80);
+    try {
+      await document.fonts?.ready;
+      const images = [...document.querySelectorAll('.technical-sheet-print-document img')];
+      await Promise.all(images.map(image => image.decode()));
+      window.print();
+    } catch {
+      setError('Uma imagem da ficha não carregou. Aguarde e tente imprimir novamente.');
+    }
   }
 
   if (loading) return <main className="technical-sheet-loading">Carregando ficha técnica…</main>;
