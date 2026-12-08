@@ -939,7 +939,7 @@ export default function CustomizerPage({ staffUser, isAdmin = false, logout }) {
         </aside>
       </section>
 
-      <BackgroundRemovalDialog open={Boolean(backgroundToolLogo)} source={backgroundToolLogo?.processingSource || backgroundToolLogo?.originalUrl || backgroundToolLogo?.sourceUrl} cacheKey={backgroundToolLogo?.originalUrl || backgroundToolLogo?.sourceUrl || backgroundToolLogo?.storageUrl} fileName={backgroundToolLogo?.sourceName} onCancel={() => { if (!backgroundApplying) setBackgroundToolLogo(null); }} onApply={applyBackgroundRemoval} />
+      <BackgroundRemovalDialog open={Boolean(backgroundToolLogo)} source={backgroundToolLogo?.processingSource || backgroundToolLogo?.originalUrl || backgroundToolLogo?.sourceUrl} cacheKey={backgroundToolLogo?.processedHighResUrl || backgroundToolLogo?.printUrl || backgroundToolLogo?.storageUrl || backgroundToolLogo?.originalUrl} fileName={backgroundToolLogo?.sourceName} onCancel={() => { if (!backgroundApplying) setBackgroundToolLogo(null); }} onApply={applyBackgroundRemoval} />
 
       {checkoutOpen && (
         <div className="checkout-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeCheckout(); }}>
