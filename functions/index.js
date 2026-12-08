@@ -59,7 +59,8 @@ export const removeBackground = onRequest(
       form.append('size', 'preview');
       form.append('type', 'graphic');
       form.append('format', 'png');
-      form.append('crop', 'true');
+      // Keep the complete input frame: the client reconstructs alpha in original coordinates.
+      form.append('crop', 'false');
       form.append('channels', 'rgba');
 
       const response = await fetch('https://api.remove.bg/v1.0/removebg', {
@@ -91,6 +92,7 @@ export const removeBackground = onRequest(
 
       res.status(200);
       res.set('Content-Type', 'image/png');
+      res.set('X-Martinpel-Mask-Frame', 'original');
       res.set('Cache-Control', 'no-store');
       if (creditsCharged) res.set('X-Removebg-Credits-Charged', creditsCharged);
       if (detectedType) res.set('X-Removebg-Type', detectedType);
