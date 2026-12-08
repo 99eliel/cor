@@ -459,7 +459,7 @@ const CustomerStage = forwardRef(function CustomerStage({
       if (!active?.logoId) return null;
       return {
         ...serializeLogo(active),
-        processingSource: active.processedUrl || active.processingSource || active.originalUrl || active.sourceUrl || active.storageUrl,
+        processingSource: active.processedHighResUrl || active.printUrl || active.processedUrl || active.processingSource || active.storageUrl,
       };
     },
     getSelectedItem() {
