@@ -65,7 +65,7 @@ service firebase.storage {
     }
 
     function isLogoAsset() {
-      return isImage(5 * 1024 * 1024) || isPdf(15 * 1024 * 1024);
+      return isImage(20 * 1024 * 1024) || isPdf(15 * 1024 * 1024);
     }
 
     match /garments/{garmentId}/{fileName} {
@@ -101,7 +101,7 @@ service firebase.storage {
       allow read: if isActiveStaff();
       allow create, update: if canSell()
         && request.auth.uid == uid
-        && isImage(10 * 1024 * 1024);
+        && isImage(30 * 1024 * 1024);
       allow delete: if isAdmin() || (canSell() && request.auth.uid == uid);
     }
 
