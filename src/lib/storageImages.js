@@ -10,7 +10,7 @@ const logoAssetCache = new Map();
 function validateImage(file) {
   if (!file) throw new Error('Selecione uma imagem.');
   if (!ALLOWED_TYPES.has(file.type)) throw new Error('Use PNG, JPG ou WEBP.');
-  if (file.size > MAX_IMAGE_BYTES) throw new Error('A imagem deve ter no máximo 5 MB.');
+  if (file.size > MAX_IMAGE_BYTES) throw new Error('A imagem deve ter no máximo 20 MB.');
 }
 
 function validatePdf(file) {
