@@ -13,7 +13,9 @@ async function renderPage(pdfDocument, file, pageNumber) {
   const page = await pdfDocument.getPage(pageNumber);
   const naturalViewport = page.getViewport({ scale: 1 });
   const longestSide = Math.max(naturalViewport.width, naturalViewport.height);
-  const scale = Math.min(6, Math.max(2.5, 4096 / Math.max(longestSide, 1)));
+  // Render vectors at up to 6000 px on the longest side, with a 30 MP memory guard.
+  const area = Math.max(1, naturalViewport.width * naturalViewport.height);
+  const scale = Math.min(6000 / Math.max(longestSide, 1), Math.sqrt(30000000 / area));
   const viewport = page.getViewport({ scale });
 
   const canvas = document.createElement('canvas');
@@ -34,6 +36,9 @@ async function renderPage(pdfDocument, file, pageNumber) {
     }, 'image/png');
   });
 
+  page.cleanup();
+  canvas.width = 0;
+  canvas.height = 0;
   return new File(
     [blob],
     `${baseName(file.name)}-pagina-${pageNumber}-preview.png`,
