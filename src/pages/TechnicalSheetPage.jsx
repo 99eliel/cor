@@ -35,11 +35,27 @@ const VIEW_LABELS = { front: 'Frente', back: 'Costas', combined: 'Vista adiciona
 
 function safeImageSource(logo) {
   return logo?.processedHighResUrl
+    || logo?.processedUrl
     || logo?.printUrl
     || logo?.highResUrl
-    || logo?.processedUrl
     || logo?.storageUrl
     || (logo?.sourceType === 'image' ? logo?.sourceUrl : '');
+}
+
+async function downloadProductionLogo(logo) {
+  const response = await fetch(logo.preview);
+  if (!response.ok) throw new Error('Não foi possível baixar o arquivo da logo.');
+  const blob = await response.blob();
+  const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/jpeg' ? 'jpg' : blob.type === 'image/webp' ? 'webp' : '';
+  if (!extension) throw new Error('Formato de imagem não reconhecido.');
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = (logo.sourceName || 'logo').replace(/\.[^.]+$/, '') + (logo.backgroundRemoved ? '-sem-fundo' : '') + '.' + extension;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 function normalizedGuide(garment, order) {
@@ -144,6 +160,11 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
       await document.fonts?.ready;
       const images = [...document.querySelectorAll('.technical-sheet-print-document img')];
       await Promise.all(images.map(image => image.decode()));
+      const deadline = Date.now() + 10000;
+      while (document.querySelector('.technical-sheet-print-document [data-logo-ready="pending"]') && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 60));
+      }
+      if (document.querySelector('.technical-sheet-print-document [data-logo-ready="pending"]')) throw new Error('Prévia da logo ainda não carregada.');
       window.print();
     } catch {
       setError('Uma imagem da ficha não carregou. Aguarde e tente imprimir novamente.');
@@ -325,7 +346,9 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
                       </div>
                       <figcaption>
                         <strong>{logo.sourceName || `Logo ${index + 1}`}</strong>
-                        <span>{logo.sourceType === 'pdf' ? 'Arquivo vetorial / PDF' : 'Imagem utilizada no pedido'}</span>
+                        <span>{logo.backgroundRemoved ? 'Arquivo sem fundo em resolução integral' : 'Imagem utilizada no pedido'}</span>
+                        <button type="button" className="button button-secondary no-print" onClick={() => downloadProductionLogo(logo).catch(err => setError(err.message))}>Baixar logo {logo.backgroundRemoved ? 'sem fundo' : 'original'}</button>
+                        {logo.sourceType === 'pdf' && logo.originalUrl && <a className="no-print" href={logo.originalUrl} target="_blank" rel="noreferrer">Abrir PDF original</a>}
                       </figcaption>
                     </figure>
                   ))}
