@@ -7,7 +7,7 @@ import {
 } from '../lib/localBackgroundRemoval';
 import { AI_REFINEMENT_PRESETS, refineAiCutout } from '../lib/refineAiCutout';
 import { analyzePreparedBackground } from '../lib/backgroundRemovalStrategy';
-import { removeBackgroundWithRemoveBg } from '../lib/removeBgApi';
+import { removeBackgroundWithCutmatte } from '../lib/removeBgApi';
 import MaskRefinementEditor from './MaskRefinementEditor';
 import '../background-removal-ai.css';
 
@@ -47,6 +47,8 @@ export default function BackgroundRemovalDialog({
   const [removeBgError, setRemoveBgError] = useState('');
   const [removeBgCredits, setRemoveBgCredits] = useState('');
   const [removeBgCached, setRemoveBgCached] = useState(false);
+  const [cutmatteRemaining, setCutmatteRemaining] = useState('');
+  const [cutmatteDimensions, setCutmatteDimensions] = useState(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiProcessing, setAiProcessing] = useState(false);
   const [aiRefining, setAiRefining] = useState(false);
@@ -272,7 +274,7 @@ export default function BackgroundRemovalDialog({
     setRemoveBgCredits('');
     setRemoveBgCached(false);
     try {
-      const result = await removeBackgroundWithRemoveBg(source, { cacheKey });
+      const result = await removeBackgroundWithCutmatte(source, { cacheKey });
       const nextUrl = URL.createObjectURL(result.blob);
       setRemoveBgBlob(result.blob);
       setRemoveBgPreviewUrl((current) => {
@@ -280,9 +282,11 @@ export default function BackgroundRemovalDialog({
         return nextUrl;
       });
       setRemoveBgCredits(result.creditsCharged || '');
+      setCutmatteRemaining(result.creditsRemaining || '');
+      setCutmatteDimensions(result.dimensions || null);
       setRemoveBgCached(Boolean(result.cached));
     } catch (err) {
-      setRemoveBgError(err?.message || 'Não foi possível remover o fundo com remove.bg.');
+      setRemoveBgError(err?.message || 'Não foi possível remover o fundo com Cutmatte.');
     } finally {
       setRemoveBgProcessing(false);
     }
@@ -485,10 +489,10 @@ export default function BackgroundRemovalDialog({
         <div className="removebg-official-card">
           <div className="removebg-official-copy">
             <div className="removebg-official-title">
-              <span className="removebg-badge">remove.bg oficial</span>
-              <strong>Melhor qualidade para testar agora</strong>
+              <span className="removebg-badge">Cutmatte oficial</span>
+              <strong>Alta resolução para impressão</strong>
             </div>
-            <p>Usa a API oficial em <b>preview de até 0,25 MP</b>, PNG transparente e modo gráfico. A chave fica protegida no servidor.</p>
+            <p>Usa a API Cutmatte em <b>resolução completa</b>, com PNG transparente sem redimensionamento adicional. Uma nova remoção pode consumir 1 crédito. A chave fica protegida no servidor.</p>
             {removeBgBlob && (
               <small>
                 {removeBgCached
@@ -498,17 +502,19 @@ export default function BackgroundRemovalDialog({
                     : <>Resultado recebido da API oficial.</>}
               </small>
             )}
+            {removeBgBlob && cutmatteDimensions && <p>Resolução recebida: {cutmatteDimensions.width} × {cutmatteDimensions.height} px</p>}
+            {removeBgBlob && cutmatteRemaining !== '' && <p>Saldo informado: {cutmatteRemaining} créditos</p>}
             {removeBgError && <div className="inline-error">{removeBgError}</div>}
           </div>
 
           <div className="removebg-official-actions">
             {removeBgPreviewUrl && (
               <div className="removebg-result checkerboard checkerboard-contrast">
-                <img src={removeBgPreviewUrl} alt="Resultado do remove.bg" />
+                <img src={removeBgPreviewUrl} alt="Resultado do Cutmatte" />
               </div>
             )}
             <button type="button" className="button button-primary" onClick={runRemoveBg} disabled={removeBgProcessing}>
-              {removeBgProcessing ? 'Enviando ao remove.bg…' : removeBgBlob ? 'Refazer com remove.bg' : '✦ Remover com remove.bg'}
+              {removeBgProcessing ? 'Enviando ao Cutmatte…' : removeBgBlob ? 'Reutilizar resultado Cutmatte' : '✦ Remover com Cutmatte'}
             </button>
             {removeBgBlob && (
               <div className="removebg-result-buttons">
