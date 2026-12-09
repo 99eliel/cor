@@ -1012,3 +1012,20 @@ body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  .technical-print-logo-image .technical-logo-original{width:100%!important;height:100%!important;max-height:100%!important;max-width:100%!important;object-fit:contain!important;background:transparent!important}
  .technical-logo-resolution{display:none!important}
 }
+
+/* Production PDF: no contrast backdrop, only the original transparent logo. */
+@media print {
+  .technical-sheet-print-document .technical-print-logo-grid figure,
+  .technical-sheet-print-document .technical-print-logo-image,
+  .technical-sheet-print-document .technical-logo-preview-frame,
+  .technical-sheet-print-document .technical-logo-preview-frame.tone-dark,
+  .technical-sheet-print-document .technical-logo-preview-frame.tone-mid,
+  .technical-sheet-print-document .technical-logo-preview-frame.tone-light,
+  .technical-sheet-print-document .technical-logo-original {
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+}
