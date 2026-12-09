@@ -2,7 +2,7 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, listAll, ref, uploadBytes } from 'firebase/storage';
 import { db, storage } from './firebase';
 
-const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const logoAssetCache = new Map();
@@ -10,7 +10,7 @@ const logoAssetCache = new Map();
 function validateImage(file) {
   if (!file) throw new Error('Selecione uma imagem.');
   if (!ALLOWED_TYPES.has(file.type)) throw new Error('Use PNG, JPG ou WEBP.');
-  if (file.size > MAX_IMAGE_BYTES) throw new Error('A imagem deve ter no máximo 20 MB.');
+  if (file.size > MAX_IMAGE_BYTES) throw new Error('A imagem deve ter no máximo 50 MB.');
 }
 
 function validatePdf(file) {
