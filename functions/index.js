@@ -18,7 +18,7 @@ function removeBgErrorMessage(payload, fallback) {
   return fallback || 'A Cutmatte não conseguiu processar esta imagem.';
 }
 
-export const removeBackground = onRequest(
+export const removeBackgroundCutmatte = onRequest(
   {
     region: 'southamerica-east1',
     memory: '512MiB',
@@ -26,6 +26,10 @@ export const removeBackground = onRequest(
     secrets: [CUTMATTE_API_KEY],
   },
   async (req, res) => {
+    res.set('X-Martinpel-Provider', 'cutmatte');
+    res.set('X-Martinpel-Api-Version', 'cutmatte-v2');
+    res.set('Cache-Control', 'no-store');
+    if (req.method === 'GET') return sendJson(res, 200, { provider: 'cutmatte', version: 'cutmatte-v2', ready: Boolean(CUTMATTE_API_KEY.value()) });
     if (req.method !== 'POST') {
       res.set('Allow', 'POST');
       return sendJson(res, 405, { error: 'Use POST para remover o fundo.' });
@@ -69,6 +73,7 @@ export const removeBackground = onRequest(
           'X-Api-Key': apiKey,
         },
         body: form,
+        redirect: 'error',
         signal: AbortSignal.timeout(100000),
       });
 
@@ -82,7 +87,8 @@ export const removeBackground = onRequest(
         }
 
         return sendJson(res, response.status, {
-          error: removeBgErrorMessage(payload, fallback),
+          error: `Cutmatte (${response.status}): ${removeBgErrorMessage(payload, fallback)}`,
+          requestId: response.headers.get('x-request-id') || '',
           code: 'CUTMATTE_UPSTREAM_ERROR',
         });
       }
@@ -110,3 +116,6 @@ export const removeBackground = onRequest(
     }
   },
 );
+
+// Compatibility for existing installations while their frontend updates.
+export const removeBackground = removeBackgroundCutmatte;
