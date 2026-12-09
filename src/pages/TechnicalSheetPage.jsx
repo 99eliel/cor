@@ -514,7 +514,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
                 {logoPreviews.map((logo, index) => (
                   <figure key={logo.id || `${logo.sourceName}-print-${index}`}>
                     <div className="technical-print-logo-image">
-                      <TechnicalLogoPreview src={logo.preview} alt={logo.sourceName || `Logo ${index + 1}`} />
+                      <img className="technical-logo-original" src={logo.preview} alt={logo.sourceName || `Logo ${index + 1}`} loading="eager" decoding="async" />
                     </div>
                     <figcaption>{logo.sourceName || `Logo ${index + 1}`}</figcaption>
                   </figure>
