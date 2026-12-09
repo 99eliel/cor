@@ -102,6 +102,13 @@
     ],
     "rewrites": [
       {
+        "source": "/api/cutmatte/remove-background",
+        "function": {
+          "functionId": "removeBackgroundCutmatte",
+          "region": "southamerica-east1"
+        }
+      },
+      {
         "source": "/api/remove-background",
         "function": {
           "functionId": "removeBackground",
