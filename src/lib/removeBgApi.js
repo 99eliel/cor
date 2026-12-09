@@ -1,4 +1,4 @@
-const ENDPOINT = '/api/remove-background';
+const ENDPOINT = '/api/cutmatte/remove-background';
 const CACHE_NAME = 'martinpel-cutmatte-v1-full';
 
 async function readError(response) {
@@ -85,6 +85,7 @@ export async function removeBackgroundWithCutmatte(source, options = {}) {
 
   const response = await fetch(ENDPOINT, {
     method: 'POST',
+    cache: 'no-store',
     headers: {
       'Content-Type': inputBlob.type,
       'X-Source-Name': 'martinpel-logo',
@@ -92,6 +93,9 @@ export async function removeBackgroundWithCutmatte(source, options = {}) {
     body: inputBlob,
   });
 
+  if (response.headers.get('x-martinpel-api-version') !== 'cutmatte-v2') {
+    throw new Error('A rota Cutmatte v2 não está publicada no Firebase. Atualize Functions e Hosting no projeto personalizamartinpel.');
+  }
   if (!response.ok) {
     const message = await readError(response);
     const error = new Error(message);
