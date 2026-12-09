@@ -65,7 +65,7 @@ service firebase.storage {
     }
 
     function isLogoAsset() {
-      return isImage(20 * 1024 * 1024) || isPdf(15 * 1024 * 1024);
+      return isImage(50 * 1024 * 1024) || isPdf(15 * 1024 * 1024);
     }
 
     match /garments/{garmentId}/{fileName} {
