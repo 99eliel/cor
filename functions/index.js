@@ -13,8 +13,8 @@ function sendJson(res, status, body) {
 }
 
 function removeBgErrorMessage(payload, fallback) {
-  const title = payload?.errors?.[0]?.title;
-  if (title) return title;
+  const title = payload?.errors?.[0]?.title || payload?.message || payload?.error;
+  if (typeof title === 'string') return title;
   return fallback || 'A Cutmatte não conseguiu processar esta imagem.';
 }
 
@@ -27,9 +27,9 @@ export const removeBackgroundCutmatte = onRequest(
   },
   async (req, res) => {
     res.set('X-Martinpel-Provider', 'cutmatte');
-    res.set('X-Martinpel-Api-Version', 'cutmatte-v2');
+    res.set('X-Martinpel-Api-Version', 'cutmatte-v3');
     res.set('Cache-Control', 'no-store');
-    if (req.method === 'GET') return sendJson(res, 200, { provider: 'cutmatte', version: 'cutmatte-v2', ready: Boolean(CUTMATTE_API_KEY.value()) });
+    if (req.method === 'GET') return sendJson(res, 200, { provider: 'cutmatte', version: 'cutmatte-v3', ready: Boolean(CUTMATTE_API_KEY.value()) });
     if (req.method !== 'POST') {
       res.set('Allow', 'POST');
       return sendJson(res, 405, { error: 'Use POST para remover o fundo.' });
@@ -48,7 +48,7 @@ export const removeBackgroundCutmatte = onRequest(
       return sendJson(res, 413, { error: 'A imagem deve ter no máximo 20 MB para a Cutmatte.' });
     }
 
-    const apiKey = CUTMATTE_API_KEY.value();
+    const apiKey = CUTMATTE_API_KEY.value().trim();
     if (!apiKey) {
       return sendJson(res, 503, {
         error: 'A chave da Cutmatte ainda não foi configurada no servidor.',
@@ -61,11 +61,7 @@ export const removeBackgroundCutmatte = onRequest(
       const extension = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
       form.append('image_file', new Blob([input], { type: contentType }), `logo.${extension}`);
       form.append('size', 'full');
-      form.append('type', 'graphic');
-      form.append('format', 'png');
-      // Keep the complete input frame: the client reconstructs alpha in original coordinates.
-      form.append('crop', 'false');
-      form.append('channels', 'rgba');
+      // Match the verified curl request: only image_file and size=full.
 
       const response = await fetch('https://api.cutmatte.com/v1.0/removebg', {
         method: 'POST',
@@ -78,22 +74,22 @@ export const removeBackgroundCutmatte = onRequest(
       });
 
       if (!response.ok) {
+        const raw = await response.text().catch(() => '');
         let payload = null;
-        let fallback = '';
-        try {
-          payload = await response.json();
-        } catch {
-          fallback = await response.text().catch(() => '');
-        }
+        try { payload = JSON.parse(raw); } catch { /* plain text */ }
+        const fallback = raw.slice(0, 500).replaceAll(apiKey, '[redacted]');
 
         return sendJson(res, response.status, {
-          error: `Cutmatte (${response.status}): ${removeBgErrorMessage(payload, fallback)}`,
+          error: `Cutmatte (${response.status}): ${removeBgErrorMessage(payload, fallback).replaceAll(apiKey, '[redacted]')}`,
           requestId: response.headers.get('x-request-id') || '',
           code: 'CUTMATTE_UPSTREAM_ERROR',
         });
       }
 
       const output = Buffer.from(await response.arrayBuffer());
+      if (output.length < 8 || !output.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) {
+        return sendJson(res, 502, { error: 'A Cutmatte respondeu sem um PNG válido.', code: 'CUTMATTE_INVALID_PNG' });
+      }
       const creditsCharged = response.headers.get('x-credits-charged') || '';
       const detectedType = response.headers.get('x-type') || '';
 
