@@ -93,8 +93,8 @@ export async function removeBackgroundWithCutmatte(source, options = {}) {
     body: inputBlob,
   });
 
-  if (response.headers.get('x-martinpel-api-version') !== 'cutmatte-v2') {
-    throw new Error('A rota Cutmatte v2 não está publicada no Firebase. Atualize Functions e Hosting no projeto personalizamartinpel.');
+  if (response.headers.get('x-martinpel-api-version') !== 'cutmatte-v3') {
+    throw new Error('A rota Cutmatte v3 não está publicada no Firebase. Atualize Functions e Hosting no projeto personalizamartinpel.');
   }
   if (!response.ok) {
     const message = await readError(response);
