@@ -1,3 +1,4 @@
+import { linkedRegionIds, normalizeGroup } from '../lib/linkedRegions';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AdminAuth from '../components/AdminAuth';
@@ -18,8 +19,8 @@ import { uploadGarmentImage } from '../lib/storageImages';
 import '../admin.css';
 import '../orders-actions.css';
 
-const EMPTY_IMAGES = { front: '', back: '', combined: '' };
-const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3' };
+const EMPTY_IMAGES = { front: '', back: '', combined: '', fourth: '' };
+const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3', fourth: 'Foto 4' };
 const COLOR_PROFILE_LABELS = {
   balanced: 'Equilibrado · uso geral',
   soft: 'Suave · tecido claro/delicado',
@@ -366,7 +367,7 @@ function AdminWorkspace({ logout }) {
     try {
       const data = await getGarment(id);
       if (!data) throw new Error('Peça não encontrada.');
-      const loadedImages = { front: data.images?.front ?? '', back: data.images?.back ?? '', combined: data.images?.combined ?? '' };
+      const loadedImages = { front: data.images?.front ?? '', back: data.images?.back ?? '', combined: data.images?.combined ?? '', fourth: data.images?.fourth ?? '' };
       const loadedSizeScale = normalizeSizeScale(data.sizeScale);
       setGarmentId(id);
       setName(data.name ?? '');
@@ -380,7 +381,7 @@ function AdminWorkspace({ logout }) {
       setPreviewColors(Object.fromEntries((data.regions ?? []).map((region) => [region.id, region.defaultColor])));
       setSelectedRegionId(null);
       setMode('idle');
-      setView(loadedImages.front ? 'front' : loadedImages.back ? 'back' : 'combined');
+      setView(Object.keys(loadedImages).find(key => loadedImages[key]) || 'front');
       setMessage(`Peça “${data.name}” carregada.`);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -432,8 +433,15 @@ function AdminWorkspace({ logout }) {
   }
 
   function updateRegion(id, changes) {
-    setRegions((items) => items.map((region) => region.id === id ? { ...region, ...changes } : region));
-    if (changes.defaultColor) setPreviewColors((current) => ({ ...current, [id]: changes.defaultColor }));
+    const next = regions.map(region => region.id === id ? { ...region, ...changes } : region);
+    const selected = next.find(region => region.id === id);
+    const ids = changes.defaultColor ? new Set([id, ...linkedRegionIds(next,id)]) : new Set();
+    if (Object.hasOwn(changes, 'syncGroup') && normalizeGroup(changes.syncGroup) && selected && !selected.locked) {
+      const members = next.filter(region => region.id !== id && !region.locked && !region.deleted && normalizeGroup(region.syncGroup) === normalizeGroup(changes.syncGroup));
+      if (members.length) { changes = { ...changes, defaultColor: members[0].defaultColor }; ids.add(id); }
+    }
+    setRegions(next.map(region => ids.has(region.id) ? { ...region, defaultColor: changes.defaultColor } : region));
+    if (ids.size) setPreviewColors(current => ({ ...current, ...Object.fromEntries([...ids].map(key => [key, changes.defaultColor])) }));
   }
 
   function toggleVisible(id) {
@@ -522,7 +530,7 @@ function AdminWorkspace({ logout }) {
               {(message || error) && <div className={error ? 'notice notice-error' : 'notice notice-success'}>{error || message}</div>}
 
               <GarmentViewOrganizer
-                source={images.front || images.back || images.combined}
+                source={images.front || images.back || images.combined || images.fourth}
                 value={viewLayout}
                 onChange={(nextLayout) => {
                   setViewLayout(nextLayout);
@@ -531,7 +539,7 @@ function AdminWorkspace({ logout }) {
               />
 
               <div className="view-toolbar panel">
-                <div className="segmented view-type-tabs">{['front', 'back', 'combined'].map((key) => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => switchView(key)}>{VIEW_LABELS[key]}{images[key] ? ' ✓' : ''}</button>)}</div>
+                <div className="segmented view-type-tabs">{['front', 'back', 'combined', 'fourth'].map((key) => <button key={key} type="button" className={view === key ? 'active' : ''} onClick={() => switchView(key)}>{VIEW_LABELS[key]}{images[key] ? ' ✓' : ''}</button>)}</div>
                 <input ref={fileInputRef} className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => handleImageFile(event.target.files?.[0])} />
                 <button className="button button-secondary" type="button" onClick={() => fileInputRef.current?.click()} disabled={busy}>{images[view] ? 'Substituir' : 'Enviar'} {VIEW_LABELS[view]}</button>
                 <button className="button button-primary" type="button" onClick={() => setRegionDialogOpen(true)} disabled={!images[view]}>+ Nova região</button>
