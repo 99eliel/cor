@@ -5,7 +5,7 @@ import MartinpelBrand from '../components/MartinpelBrand';
 import { db } from '../lib/firebase';
 import '../approval.css';
 
-const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3' };
+const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3', fourth: 'Foto 4' };
 
 export default function ApprovalPage() {
   const { orderId, token } = useParams();
