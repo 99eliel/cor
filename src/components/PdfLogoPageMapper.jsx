@@ -1,7 +1,8 @@
 const VIEW_LABELS = {
   front: 'Frente',
   back: 'Costas',
-  combined: 'Frente + Costas',
+  combined: 'Foto 3',
+  fourth: 'Foto 4',
 };
 
 export default function PdfLogoPageMapper({
