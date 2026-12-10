@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import TechnicalLogoPreview from '../components/TechnicalLogoPreview';
-import TechnicalDrawingPreview from '../components/TechnicalDrawingPreview';
 import TechnicalSplitDrawing from '../components/TechnicalSplitDrawing';
 import TechnicalSheetLayoutEditor, { normalizeTechnicalSheetLayout } from '../components/TechnicalSheetLayoutEditor';
 import { MARTINPEL_LOGO_DATA_URL } from '../lib/martinpelLogo';
@@ -32,6 +31,32 @@ const REFERENCE_ROWS = [
 ];
 
 const VIEW_LABELS = { front: 'Frente', back: 'Costas', combined: 'Vista adicional', final: 'Arte final' };
+
+const DRAWING_LAYOUTS = ['original', 'split-2', 'split-4', 'split-4-columns', 'split-4-rows'];
+const FOUR_LABELS = ['Frente', 'Costas', 'Lateral esquerda', 'Lateral direita'];
+
+function buildPrintViews(drawings, layout) {
+  if (drawings.length === 1 && ['split-2', 'split-4'].includes(layout)) {
+    return (layout === 'split-4' ? FOUR_LABELS : FOUR_LABELS.slice(0, 2)).map((label, index) => ({
+      key: 'part-' + index, label, src: drawings[0][1], mode: layout, index,
+    }));
+  }
+  if (drawings.length === 2 && ['split-4', 'split-4-columns', 'split-4-rows'].includes(layout)) {
+    const columns = layout !== 'split-4-rows';
+    return FOUR_LABELS.map((label, index) => {
+      const sourceIndex = columns ? index % 2 : Math.floor(index / 2);
+      const partIndex = columns ? Math.floor(index / 2) : index % 2;
+      return { key: 'legacy-' + index, label, src: drawings[sourceIndex][1], mode: columns ? 'split-vertical' : 'split-2', index: partIndex };
+    });
+  }
+  return drawings.map(([view, src]) => ({ key: view, label: VIEW_LABELS[view] || view, src }));
+}
+
+function PrintDrawing({ view }) {
+  if (!view) return <div className="technical-sheet-empty-art">Arte final do pedido não encontrada.</div>;
+  if (view.mode) return <TechnicalSplitDrawing src={view.src} mode={view.mode} singleIndex={view.index} label={view.label} />;
+  return <figure><img src={view.src} alt={view.label} loading="eager" decoding="async" /></figure>;
+}
 
 function safeImageSource(logo) {
   return logo?.processedHighResUrl
@@ -103,9 +128,9 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
         const savedLayout = orderData.technicalSheet?.drawingLayout;
         const garmentLayout = garmentData?.viewLayout;
         const normalizedLayout = savedLayout === 'split-2x2' ? 'split-4' : savedLayout;
-        setDrawingLayout(['split-2', 'split-4'].includes(normalizedLayout)
+        setDrawingLayout(DRAWING_LAYOUTS.includes(normalizedLayout) && normalizedLayout !== 'original'
           ? normalizedLayout
-          : (['split-2', 'split-4'].includes(garmentLayout) ? garmentLayout : 'original'));
+          : (DRAWING_LAYOUTS.includes(garmentLayout) ? garmentLayout : 'original'));
         setLayoutConfig(normalizeTechnicalSheetLayout(orderData.technicalSheet?.layoutConfig));
       })
       .catch((err) => active && setError(err.message || 'Não foi possível abrir a ficha técnica.'))
@@ -119,8 +144,10 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
     if (!order) return [];
     const entries = Object.entries(order.finalImages || {}).filter(([, url]) => Boolean(url));
     if (!entries.length && order.finalImageUrl) entries.push(['final', order.finalImageUrl]);
-    return entries;
+    const rank = { front: 0, back: 1, combined: 2, final: 3 };
+    return entries.sort(([a], [b]) => (rank[a] ?? 9) - (rank[b] ?? 9));
   }, [order]);
+  const printViews = useMemo(() => buildPrintViews(drawings, drawingLayout), [drawings, drawingLayout]);
 
   const logoPreviews = useMemo(
     () => (order?.logos || []).map((logo) => ({ ...logo, preview: safeImageSource(logo) })).filter((logo) => logo.preview),
@@ -158,6 +185,11 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
     setMessage('Ficha salva. Abrindo impressão…');
     try {
       await document.fonts?.ready;
+      const deadlineViews = Date.now() + 20000;
+      while (document.querySelector('.technical-sheet-print-document [data-view-status="pending"]') && Date.now() < deadlineViews) {
+        await new Promise(resolve => setTimeout(resolve, 80));
+      }
+      if (document.querySelector('.technical-sheet-print-document [data-view-status="pending"], .technical-sheet-print-document [data-view-status="error"]')) throw new Error('Não foi possível preparar todas as vistas.');
       const images = [...document.querySelectorAll('.technical-sheet-print-document img')];
       await Promise.all(images.map(image => image.decode()));
       const deadline = Date.now() + 10000;
@@ -220,6 +252,11 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
             >
               4 vistas
             </button>
+            {drawings.length === 2 && <>
+              <button type="button" className={['split-4','split-4-columns'].includes(drawingLayout) ? 'active' : ''} onClick={() => setDrawingLayout('split-4-columns')} title="Cada arquivo contém duas vistas empilhadas: frente/lateral e costas/lateral.">4 vistas · empilhadas</button>
+              <button type="button" className={drawingLayout === 'split-4-rows' ? 'active' : ''} onClick={() => setDrawingLayout('split-4-rows')} title="Cada arquivo contém duas vistas lado a lado.">4 vistas · lado a lado</button>
+            </>}
+            <small>{printViews.length} vista(s) · uma por folha</small>
           </div>
           <Link className="button button-secondary" to={isAdmin ? '/admin' : '/meus-pedidos'}>← Voltar</Link>
           <button className="button button-secondary" type="button" onClick={() => save()} disabled={saving}>
@@ -313,22 +350,16 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
               <section className={className} key={block.id}>
                 <div className="technical-sheet-titlebar">DESENHO TÉCNICO</div>
                 <section className="technical-sheet-drawing technical-sheet-drawing-main">
-                  {drawings.length ? (
-                    ['split-2', 'split-4'].includes(drawingLayout) && drawings.length === 1 ? (
-                      <TechnicalSplitDrawing src={drawings[0][1]} mode={drawingLayout} />
-                    ) : (
-                      <div className={`technical-sheet-garments count-${Math.min(drawings.length, 3)}`}>
-                        {drawings.map(([view, url]) => (
-                          <figure key={view}>
-                            <TechnicalDrawingPreview src={url} alt={VIEW_LABELS[view] || view} />
-                            <figcaption>{VIEW_LABELS[view] || view}</figcaption>
-                          </figure>
-                        ))}
-                      </div>
-                    )
-                  ) : (
-                    <div className="technical-sheet-empty-art">Arte final do pedido não encontrada.</div>
-                  )}
+                  {printViews.length ? (
+                    <div className="technical-sheet-garments technical-sheet-view-review">
+                      {printViews.map(view => (
+                        <div className="technical-view-review-item" key={view.key}>
+                          <PrintDrawing view={view} />
+                          <strong>{view.label}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <div className="technical-sheet-empty-art">Arte final do pedido não encontrada.</div>}
                 </section>
               </section>
             );
@@ -443,22 +474,11 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
           </section>
 
           <div className="technical-sheet-titlebar">
-            {drawingLayout === 'split-2' || drawingLayout === 'split-4' ? 'FRENTE' : 'DESENHO TÉCNICO'}
+            {printViews[0]?.label || 'DESENHO TÉCNICO'}
           </div>
 
           <section className="technical-print-view-stage technical-print-view-stage-first">
-            {drawings.length ? (
-              ['split-2', 'split-4'].includes(drawingLayout) && drawings.length === 1 ? (
-                <TechnicalSplitDrawing src={drawings[0][1]} mode={drawingLayout} singleIndex={0} />
-              ) : (
-                <figure>
-                  <TechnicalDrawingPreview src={drawings[0][1]} alt={VIEW_LABELS[drawings[0][0]] || drawings[0][0]} />
-                  <figcaption>{VIEW_LABELS[drawings[0][0]] || drawings[0][0]}</figcaption>
-                </figure>
-              )
-            ) : (
-              <div className="technical-sheet-empty-art">Arte final do pedido não encontrada.</div>
-            )}
+            <PrintDrawing view={printViews[0]} />
           </section>
 
           <footer className="technical-sheet-footer">
@@ -468,43 +488,17 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
           </footer>
         </section>
 
-        {['split-2', 'split-4'].includes(drawingLayout) && drawings.length === 1 ? (
-          Array.from({ length: drawingLayout === 'split-4' ? 3 : 1 }, (_, offset) => {
-            const partIndex = offset + 1;
-            const labels = drawingLayout === 'split-4'
-              ? ['Frente', 'Costas', 'Lateral esquerda', 'Lateral direita']
-              : ['Frente', 'Costas'];
-            return (
-              <section className="technical-print-page technical-print-page-view" key={`print-part-${partIndex}`}>
-                <div className="technical-sheet-titlebar">{labels[partIndex]}</div>
-                <section className="technical-print-view-stage">
-                  <TechnicalSplitDrawing src={drawings[0][1]} mode={drawingLayout} singleIndex={partIndex} />
-                </section>
-                <footer className="technical-sheet-footer">
-                  <span>Pedido: {order.displayCode || order.id}</span>
-                  <span>{labels[partIndex]}</span>
-                  <span>Versão: V{Number(order.designVersion) || 1}</span>
-                </footer>
-              </section>
-            );
-          })
-        ) : (
-          drawings.slice(1).map(([view, url]) => (
-            <section className="technical-print-page technical-print-page-view" key={`print-view-${view}`}>
-              <div className="technical-sheet-titlebar">{VIEW_LABELS[view] || view}</div>
-              <section className="technical-print-view-stage">
-                <figure>
-                  <TechnicalDrawingPreview src={url} alt={VIEW_LABELS[view] || view} />
-                </figure>
-              </section>
-              <footer className="technical-sheet-footer">
-                <span>Pedido: {order.displayCode || order.id}</span>
-                <span>{VIEW_LABELS[view] || view}</span>
-                <span>Versão: V{Number(order.designVersion) || 1}</span>
-              </footer>
-            </section>
-          ))
-        )}
+        {printViews.slice(1).map(view => (
+          <section className="technical-print-page technical-print-page-view" key={view.key}>
+            <div className="technical-sheet-titlebar">{view.label}</div>
+            <section className="technical-print-view-stage"><PrintDrawing view={view} /></section>
+            <footer className="technical-sheet-footer">
+              <span>Pedido: {order.displayCode || order.id}</span>
+              <span>{view.label}</span>
+              <span>Versão: V{Number(order.designVersion) || 1}</span>
+            </footer>
+          </section>
+        ))}
 
         <section className="technical-print-page technical-print-page-final">
           {logoPreviews.length > 0 && (
