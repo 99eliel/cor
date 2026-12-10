@@ -1,3 +1,4 @@
+import { changeLinkedColor, linkedRegionIds } from '../lib/linkedRegions';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import CustomerStage from '../components/CustomerStage';
@@ -10,11 +11,11 @@ import { uploadClientLogo, uploadClientLogoOriginalPdf, uploadFinalRender } from
 import '../customer.css';
 import '../revision.css';
 
-const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3' };
+const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3', fourth: 'Foto 4' };
 const COLOR_PRESETS = ['#ffffff', '#111827', '#0b2b52', '#2563eb', '#dc2626', '#16a34a', '#facc15', '#9ca3af'];
 
 function availableViews(garment) {
-  return ['front', 'back', 'combined'].filter((key) => garment?.images?.[key]);
+  return ['front', 'back', 'combined', 'fourth'].filter((key) => garment?.images?.[key]);
 }
 
 function approvalUrl(orderId, token) {
@@ -73,7 +74,7 @@ export default function OrderRevisionPage({ user, isAdmin = false, logout }) {
   }
 
   function setColorWithHistory(regionId, color) {
-    const next = { ...colorChoices, [regionId]: color };
+    const next = changeLinkedColor(garment?.regions, colorChoices, regionId, color);
     undoStackRef.current.push({ type: 'color', previous: colorChoices, next });
     redoStackRef.current = [];
     setColorChoices(next);
@@ -398,6 +399,7 @@ export default function OrderRevisionPage({ user, isAdmin = false, logout }) {
               <div className="region-choice-list">{regionsInView.map((region) => <button key={region.id} type="button" className={`region-choice ${selectedRegionId === region.id ? 'active' : ''} ${region.locked ? 'locked' : ''}`} onClick={() => selectRegion(region)} disabled={region.locked}><span className="color-dot" style={{ background: colorChoices[region.id] ?? region.defaultColor }} /><span>{region.label}</span></button>)}</div>
               {selectedRegion && !selectedRegion.locked && (
                 <div className="selected-color-box color-box-v2">
+                  {linkedRegionIds(garment.regions, selectedRegion.id).length > 1 && <small>Cor sincronizada com {linkedRegionIds(garment.regions, selectedRegion.id).length} regiões vinculadas.</small>}
                   <label>Cor de {selectedRegion.label}<input type="color" value={colorChoices[selectedRegion.id] ?? selectedRegion.defaultColor} onChange={(event) => setColorWithHistory(selectedRegion.id, event.target.value)} /></label>
                   <div className="quick-color-palette">{COLOR_PRESETS.map((color) => <button key={color} type="button" title={color} style={{ background: color }} onClick={() => setColorWithHistory(selectedRegion.id, color)} />)}</div>
                 </div>
