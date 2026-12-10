@@ -446,7 +446,7 @@ const CustomerStage = forwardRef(function CustomerStage({
   useEffect(() => {
     currentViewRef.current = view;
     paint(view).catch((err) => console.error(err));
-  }, [view, garment.images?.front, garment.images?.back, garment.images?.combined]);
+  }, [view, garment.images?.front, garment.images?.back, garment.images?.combined, garment.images?.fourth]);
 
   useEffect(() => {
     paint(view).catch((err) => console.error(err));
