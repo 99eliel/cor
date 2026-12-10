@@ -38,9 +38,12 @@ function dimensionsFor(image, maxSide = 1200) {
 }
 
 function exportDimensionsFor(image) {
-  // Mantém o editor leve, mas gera a arte final em resolução de produção.
-  // 3600 px no maior lado preserva muito mais detalhe sem explodir memória no navegador.
-  return dimensionsFor(image, 3600);
+  // Render the saved design at production scale, including high-resolution logos
+  // and text. Upscaling a low-resolution garment does not recover lost photo detail.
+  const w = image.naturalWidth || image.width || 1;
+  const h = image.naturalHeight || image.height || 1;
+  const ratio = Math.min(4800 / Math.max(w, h), Math.sqrt(16000000 / (w * h)));
+  return { width: Math.max(1, Math.floor(w * ratio)), height: Math.max(1, Math.floor(h * ratio)) };
 }
 
 function randomId(prefix) {
