@@ -13,7 +13,7 @@ function loadImage(src) {
 
 function positionValid(item) {
   const p = item.position;
-  return p && [p.x,p.y,p.scale].every(Number.isFinite) && p.scale > 0 && typeof p.view === 'string';
+  return p && [p.x,p.y,p.scale].every(Number.isFinite) && p.scale > 0 && typeof p.view === 'string' && (p.rotation == null || Number.isFinite(p.rotation));
 }
 
 function logoSource(item) {
@@ -34,8 +34,9 @@ export async function rebuildTechnicalArtwork(order, garment, view) {
   }
   if ([...logos,...texts].some(item => !garment.images[item.position.view])) throw new Error('Vista original indisponível.');
   const image = await loadImage(garment.images[view]);
+  if (!image.naturalWidth || !image.naturalHeight) throw new Error('Imagem original sem dimensões válidas.');
   const w = image.naturalWidth, h = image.naturalHeight;
-  const factor = Math.min(6000/Math.max(w,h), Math.sqrt(18000000/(w*h)));
+  const factor = Math.min(8000/Math.max(w,h), Math.sqrt(24000000/(w*h)));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1,Math.floor(w*factor));
   canvas.height = Math.max(1,Math.floor(h*factor));
@@ -46,10 +47,19 @@ export async function rebuildTechnicalArtwork(order, garment, view) {
     const colorChoices = Object.fromEntries(Object.entries(order.colorChoices || {}).map(([id,choice]) => [
       id, typeof choice === 'string' ? {color:choice,opacity:82,saturation:88,brightness:96} : choice,
     ]));
-    renderGarment({canvas,image,regions:garment.regions || [],view,colorChoices});
+    // Render the garment and color masks at a bounded intermediate size.
+    // The high-resolution production canvas is reserved for logos and text.
+    const base = document.createElement('canvas');
+    const baseScale = Math.min(1, 3600 / Math.max(width,height), Math.sqrt(8000000 / (width*height)));
+    base.width = Math.max(1, Math.round(width*baseScale));
+    base.height = Math.max(1, Math.round(height*baseScale));
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    try {
+      renderGarment({canvas:base,image,regions:garment.regions || [],view,colorChoices});
+      ctx.drawImage(base,0,0,width,height);
+    } finally { base.width=0; base.height=0; }
     for (const item of logos.filter(item => item.position.view === view)) {
       const source = logoSource(item);
       if (!source) throw new Error('Logo original indisponível.');
