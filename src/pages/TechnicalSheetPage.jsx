@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import TechnicalLogoPreview from '../components/TechnicalLogoPreview';
 import TechnicalSplitDrawing from '../components/TechnicalSplitDrawing';
+import { rebuildTechnicalArtwork } from '../lib/rebuildTechnicalArtwork';
 import TechnicalSheetLayoutEditor, { normalizeTechnicalSheetLayout } from '../components/TechnicalSheetLayoutEditor';
 import { MARTINPEL_LOGO_DATA_URL } from '../lib/martinpelLogo';
 import { getGarment } from '../lib/garmentRepo';
@@ -104,6 +105,9 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
   const [fields, setFields] = useState(EMPTY_FIELDS);
   const [drawingLayout, setDrawingLayout] = useState('original');
   const [enhancement, setEnhancement] = useState('auto');
+  const [rebuild, setRebuild] = useState(false);
+  const [rebuildBusy, setRebuildBusy] = useState(false);
+  const [rebuiltImages, setRebuiltImages] = useState(null);
   const [layoutConfig, setLayoutConfig] = useState(() => normalizeTechnicalSheetLayout(null));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -114,6 +118,8 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
     let active = true;
     setLoading(true);
     setError('');
+    setRebuild(false);
+    setRebuiltImages(null);
 
     getOrderById(orderId)
       .then(async (orderData) => {
@@ -148,8 +154,41 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
     if (!entries.length && order.finalImageUrl) entries.push(['final', order.finalImageUrl]);
     const rank = { front: 0, back: 1, combined: 2, final: 3 };
     return entries.sort(([a], [b]) => (rank[a] ?? 9) - (rank[b] ?? 9));
-  }, [order]);
-  const printViews = useMemo(() => buildPrintViews(drawings, drawingLayout), [drawings, drawingLayout]);
+  }, [order?.finalImages, order?.finalImageUrl]);
+  useEffect(() => {
+    if (!rebuild || !order || !garment || !drawings.length) {
+      setRebuiltImages(null);
+      setRebuildBusy(false);
+      return undefined;
+    }
+    let active = true;
+    const urls = [];
+    setRebuildBusy(true);
+    setRebuiltImages(null);
+    (async () => {
+      try {
+        await document.fonts?.ready;
+        const result = {};
+        for (const [view] of drawings) {
+          const blob = await rebuildTechnicalArtwork(order, garment, view);
+          if (!active) return;
+          const url = URL.createObjectURL(blob);
+          urls.push(url);
+          result[view] = url;
+        }
+        if (active) setRebuiltImages(result);
+      } catch (err) {
+        if (active) {
+          setError('Reconstrução não disponível: ' + (err.message || 'arquivo original indisponível') + ' A arte salva foi mantida.');
+          setRebuild(false);
+        }
+      } finally {
+        if (active) setRebuildBusy(false);
+      }
+    })();
+    return () => { active = false; urls.forEach(url => URL.revokeObjectURL(url)); };
+  }, [rebuild, order?.id, order?.designVersion, garment, drawings]);
+  const printViews = useMemo(() => buildPrintViews(drawings.map(([view, src]) => [view, rebuiltImages?.[view] || src]), drawingLayout), [drawings, drawingLayout, rebuiltImages]);
 
   const logoPreviews = useMemo(
     () => (order?.logos || []).map((logo) => ({ ...logo, preview: safeImageSource(logo) })).filter((logo) => logo.preview),
@@ -182,6 +221,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
   }
 
   async function printSheet() {
+    if (rebuildBusy || (rebuild && !rebuiltImages)) return;
     const saved = await save({ silent: true });
     if (!saved) return;
     setMessage('Ficha salva. Abrindo impressão…');
@@ -259,6 +299,12 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
               <button type="button" className={drawingLayout === 'split-4-rows' ? 'active' : ''} onClick={() => setDrawingLayout('split-4-rows')} title="Cada arquivo contém duas vistas lado a lado.">4 vistas · lado a lado</button>
             </>}
             <small>{printViews.length} vista(s) · uma por folha</small>
+            <label className="technical-enhancement-control" title="Reconstrói a peça com os arquivos originais do catálogo. Confira cores e posições com a arte aprovada antes de imprimir.">
+              <input type="checkbox" checked={rebuild} disabled={rebuildBusy} onChange={event => { setError(''); setRebuild(event.target.checked); }} />
+              Reconstruir logos em alta resolução
+            </label>
+            {rebuildBusy && <small>Reconstruindo personalização…</small>}
+            {rebuild && rebuiltImages && <small>Reconstrução pronta. Compare com a arte aprovada antes de imprimir.</small>}
             <label className="technical-enhancement-control">Qualidade das vistas
               <select value={enhancement} onChange={event => setEnhancement(event.target.value)}>
                 <option value="original">Original · sem tratamento</option>
@@ -271,7 +317,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
           <button className="button button-secondary" type="button" onClick={() => save()} disabled={saving}>
             {saving ? 'Salvando…' : 'Salvar ficha'}
           </button>
-          <button className="button button-primary" type="button" onClick={printSheet} disabled={saving}>
+          <button className="button button-primary" type="button" onClick={printSheet} disabled={saving || rebuildBusy || (rebuild && !rebuiltImages)}>
             Imprimir / Salvar PDF
           </button>
           {logout && <button className="button admin-logout-button" type="button" onClick={logout}>Sair</button>}
@@ -363,7 +409,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
                     <div className="technical-sheet-garments technical-sheet-view-review">
                       {printViews.map(view => (
                         <div className="technical-view-review-item" key={view.key}>
-                          <PrintDrawing view={view} enhancement={enhancement} />
+                          <PrintDrawing view={view} enhancement={rebuiltImages ? 'original' : enhancement} />
                           <strong>{view.label}</strong>
                         </div>
                       ))}
@@ -487,7 +533,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
           </div>
 
           <section className="technical-print-view-stage technical-print-view-stage-first">
-            <PrintDrawing view={printViews[0]} enhancement={enhancement} />
+            <PrintDrawing view={printViews[0]} enhancement={rebuiltImages ? 'original' : enhancement} />
           </section>
 
           <footer className="technical-sheet-footer">
@@ -500,7 +546,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
         {printViews.slice(1).map(view => (
           <section className="technical-print-page technical-print-page-view" key={view.key}>
             <div className="technical-sheet-titlebar">{view.label}</div>
-            <section className="technical-print-view-stage"><PrintDrawing view={view} enhancement={enhancement} /></section>
+            <section className="technical-print-view-stage"><PrintDrawing view={view} enhancement={rebuiltImages ? 'original' : enhancement} /></section>
             <footer className="technical-sheet-footer">
               <span>Pedido: {order.displayCode || order.id}</span>
               <span>{view.label}</span>
