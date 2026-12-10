@@ -1,3 +1,4 @@
+import { normalizeGroup } from '../lib/linkedRegions';
 import { useState } from 'react';
 
 export default function RegionSidebar({
@@ -51,6 +52,7 @@ export default function RegionSidebar({
       </div>
       <p className="muted compact-text">Arraste para mudar a prioridade. O item mais alto fica por cima.</p>
 
+      <datalist id="region-sync-groups">{[...new Set(regions.filter(r => !r.deleted && normalizeGroup(r.syncGroup)).map(r => r.syncGroup))].map(group => <option key={group} value={group} />)}</datalist>
       <div className="region-list">
         {items.length === 0 && <div className="empty-small">Nenhuma região nesta vista.</div>}
         {items.map((region) => (
@@ -104,6 +106,12 @@ export default function RegionSidebar({
                   />
                 </label>
 
+                <label style={{display:'grid',gap:5,marginBottom:10}} onPointerDown={event => event.stopPropagation()}>
+                  Grupo de cor vinculado
+                  <input type="text" list="region-sync-groups" value={region.syncGroup || ''} placeholder="Ex.: gola (vazio = independente)" draggable={false} onChange={event => onUpdateRegion(region.id,{syncGroup:event.target.value})} />
+                  <small>Mesmo grupo em outras fotos = mesma cor. Polígonos continuam independentes.</small>
+                </label>
+                {region.syncGroup && <small>{regions.filter(other => other.id !== region.id && !other.deleted && normalizeGroup(other.syncGroup) === normalizeGroup(region.syncGroup)).length} outra(s) região(ões) no grupo.</small>}
                 <label className="lock-toggle">
                   <input
                     type="checkbox"
