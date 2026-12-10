@@ -7,7 +7,7 @@ import { renderPdfLogoPreviews } from '../lib/pdfLogoPreview';
 const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3' };
+const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3', fourth: 'Foto 4' };
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
