@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import { getSizeScaleLabel } from './sizeScales';
 
-const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3' };
+const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3', fourth: 'Foto 4' };
 
 const STATUS_LABELS = {
   pending: 'Aguardando atendimento',
