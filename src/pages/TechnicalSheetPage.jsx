@@ -31,7 +31,7 @@ const REFERENCE_ROWS = [
   { id: 'comp-mg', label: 'COMP MG', values: { TOL: '1' } },
 ];
 
-const VIEW_LABELS = { front: 'Frente', back: 'Costas', combined: 'Vista adicional', final: 'Arte final' };
+const VIEW_LABELS = { front: 'Frente', back: 'Costas', combined: 'Vista adicional', fourth: 'Foto 4', final: 'Arte final' };
 
 const DRAWING_LAYOUTS = ['original', 'split-2', 'split-4', 'split-4-columns', 'split-4-rows'];
 const FOUR_LABELS = ['Frente', 'Costas', 'Lateral esquerda', 'Lateral direita'];
@@ -152,7 +152,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
     if (!order) return [];
     const entries = Object.entries(order.finalImages || {}).filter(([, url]) => Boolean(url));
     if (!entries.length && order.finalImageUrl) entries.push(['final', order.finalImageUrl]);
-    const rank = { front: 0, back: 1, combined: 2, final: 3 };
+    const rank = { front: 0, back: 1, combined: 2, fourth: 3, final: 4 };
     return entries.sort(([a], [b]) => (rank[a] ?? 9) - (rank[b] ?? 9));
   }, [order?.finalImages, order?.finalImageUrl]);
   useEffect(() => {
