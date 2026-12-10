@@ -177,7 +177,7 @@ export async function saveTechnicalSheet(orderId, technicalSheet = {}) {
 
   const clean = (value, max = 180) => String(value ?? '').trim().slice(0, max);
   const fields = technicalSheet?.fields || {};
-  const drawingLayout = ['split-2', 'split-4', 'split-2x2'].includes(technicalSheet?.drawingLayout)
+  const drawingLayout = ['split-2', 'split-4', 'split-2x2', 'split-4-columns', 'split-4-rows'].includes(technicalSheet?.drawingLayout)
     ? (technicalSheet.drawingLayout === 'split-2x2' ? 'split-4' : technicalSheet.drawingLayout)
     : 'original';
   const layoutSource = technicalSheet?.layoutConfig && typeof technicalSheet.layoutConfig === 'object'
