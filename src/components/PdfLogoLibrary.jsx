@@ -1,7 +1,7 @@
 const VIEW_LABELS = {
   front: 'Foto 1',
   back: 'Foto 2',
-  combined: 'Foto 3',
+  combined: 'Foto 3', fourth: 'Foto 4',
 };
 
 export default function PdfLogoLibrary({
