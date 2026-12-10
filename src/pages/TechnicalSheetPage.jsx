@@ -188,7 +188,9 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
     })();
     return () => { active = false; urls.forEach(url => URL.revokeObjectURL(url)); };
   }, [rebuild, order?.id, order?.designVersion, garment, drawings]);
-  const printViews = useMemo(() => buildPrintViews(drawings.map(([view, src]) => [view, rebuiltImages?.[view] || src]), drawingLayout), [drawings, drawingLayout, rebuiltImages]);
+  const printViews = useMemo(() => buildPrintViews(drawings.map(([view, src]) => [view, (rebuild && rebuiltImages?.[view]) || src]), drawingLayout), [drawings, drawingLayout, rebuild, rebuiltImages]);
+  // Never sharpen or resample the fresh logo layer after reconstruction.
+  const effectiveEnhancement = rebuild && rebuiltImages ? 'original' : enhancement;
 
   const logoPreviews = useMemo(
     () => (order?.logos || []).map((logo) => ({ ...logo, preview: safeImageSource(logo) })).filter((logo) => logo.preview),
@@ -300,13 +302,13 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
             </>}
             <small>{printViews.length} vista(s) · uma por folha</small>
             <label className="technical-enhancement-control" title="Reconstrói a peça com os arquivos originais do catálogo. Confira cores e posições com a arte aprovada antes de imprimir.">
-              <input type="checkbox" checked={rebuild} disabled={rebuildBusy} onChange={event => { setError(''); setRebuild(event.target.checked); }} />
-              Reconstruir logos em alta resolução
+              <input type="checkbox" checked={rebuild} disabled={rebuildBusy} onChange={event => { setError(''); setRebuild(event.target.checked); setMessage(''); }} />
+              Reconstruir logos em alta resolução (prioridade de qualidade)
             </label>
             {rebuildBusy && <small>Reconstruindo personalização…</small>}
-            {rebuild && rebuiltImages && <small>Reconstrução pronta. Compare com a arte aprovada antes de imprimir.</small>}
+            {rebuild && rebuiltImages && <small>Reconstrução pronta: logos originais reaplicadas, sem filtro de nitidez. Compare cores e posições com a arte aprovada antes de imprimir.</small>}
             <label className="technical-enhancement-control">Qualidade das vistas
-              <select value={enhancement} onChange={event => setEnhancement(event.target.value)}>
+              <select value={enhancement} disabled={rebuild} onChange={event => setEnhancement(event.target.value)}>
                 <option value="original">Original · sem tratamento</option>
                 <option value="auto">Recuperação automática (recomendado)</option>
                 <option value="maximum">Nitidez reforçada · até 3×</option>
