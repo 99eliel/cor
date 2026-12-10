@@ -52,9 +52,9 @@ function buildPrintViews(drawings, layout) {
   return drawings.map(([view, src]) => ({ key: view, label: VIEW_LABELS[view] || view, src }));
 }
 
-function PrintDrawing({ view }) {
+function PrintDrawing({ view, enhancement }) {
   if (!view) return <div className="technical-sheet-empty-art">Arte final do pedido não encontrada.</div>;
-  if (view.mode) return <TechnicalSplitDrawing src={view.src} mode={view.mode} singleIndex={view.index} label={view.label} />;
+  if (view.mode || enhancement !== 'original') return <TechnicalSplitDrawing src={view.src} mode={view.mode || 'original'} singleIndex={view.index ?? 0} label={view.label} enhancement={enhancement} />;
   return <figure><img src={view.src} alt={view.label} loading="eager" decoding="async" /></figure>;
 }
 
@@ -103,6 +103,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
   const [garment, setGarment] = useState(null);
   const [fields, setFields] = useState(EMPTY_FIELDS);
   const [drawingLayout, setDrawingLayout] = useState('original');
+  const [enhancement, setEnhancement] = useState('auto');
   const [layoutConfig, setLayoutConfig] = useState(() => normalizeTechnicalSheetLayout(null));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -131,6 +132,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
         setDrawingLayout(DRAWING_LAYOUTS.includes(normalizedLayout) && normalizedLayout !== 'original'
           ? normalizedLayout
           : (DRAWING_LAYOUTS.includes(garmentLayout) ? garmentLayout : 'original'));
+        setEnhancement(['original','auto','maximum'].includes(orderData.technicalSheet?.enhancement) ? orderData.technicalSheet.enhancement : 'auto');
         setLayoutConfig(normalizeTechnicalSheetLayout(orderData.technicalSheet?.layoutConfig));
       })
       .catch((err) => active && setError(err.message || 'Não foi possível abrir a ficha técnica.'))
@@ -164,10 +166,10 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
     setSaving(true);
     setError('');
     try {
-      await saveTechnicalSheet(orderId, { fields, drawingLayout, layoutConfig });
+      await saveTechnicalSheet(orderId, { fields, drawingLayout, layoutConfig, enhancement });
       setOrder((current) => current ? {
         ...current,
-        technicalSheet: { fields: { ...fields }, drawingLayout, layoutConfig, savedAt: new Date().toISOString() },
+        technicalSheet: { fields: { ...fields }, drawingLayout, layoutConfig, enhancement, savedAt: new Date().toISOString() },
       } : current);
       if (!silent) setMessage('Ficha técnica salva no pedido.');
       return true;
@@ -257,6 +259,13 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
               <button type="button" className={drawingLayout === 'split-4-rows' ? 'active' : ''} onClick={() => setDrawingLayout('split-4-rows')} title="Cada arquivo contém duas vistas lado a lado.">4 vistas · lado a lado</button>
             </>}
             <small>{printViews.length} vista(s) · uma por folha</small>
+            <label className="technical-enhancement-control">Qualidade das vistas
+              <select value={enhancement} onChange={event => setEnhancement(event.target.value)}>
+                <option value="original">Original · sem tratamento</option>
+                <option value="auto">Recuperação automática (recomendado)</option>
+                <option value="maximum">Nitidez reforçada · até 3×</option>
+              </select>
+            </label>
           </div>
           <Link className="button button-secondary" to={isAdmin ? '/admin' : '/meus-pedidos'}>← Voltar</Link>
           <button className="button button-secondary" type="button" onClick={() => save()} disabled={saving}>
@@ -354,7 +363,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
                     <div className="technical-sheet-garments technical-sheet-view-review">
                       {printViews.map(view => (
                         <div className="technical-view-review-item" key={view.key}>
-                          <PrintDrawing view={view} />
+                          <PrintDrawing view={view} enhancement={enhancement} />
                           <strong>{view.label}</strong>
                         </div>
                       ))}
@@ -478,7 +487,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
           </div>
 
           <section className="technical-print-view-stage technical-print-view-stage-first">
-            <PrintDrawing view={printViews[0]} />
+            <PrintDrawing view={printViews[0]} enhancement={enhancement} />
           </section>
 
           <footer className="technical-sheet-footer">
@@ -491,7 +500,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
         {printViews.slice(1).map(view => (
           <section className="technical-print-page technical-print-page-view" key={view.key}>
             <div className="technical-sheet-titlebar">{view.label}</div>
-            <section className="technical-print-view-stage"><PrintDrawing view={view} /></section>
+            <section className="technical-print-view-stage"><PrintDrawing view={view} enhancement={enhancement} /></section>
             <footer className="technical-sheet-footer">
               <span>Pedido: {order.displayCode || order.id}</span>
               <span>{view.label}</span>
