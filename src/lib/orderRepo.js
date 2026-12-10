@@ -217,6 +217,7 @@ export async function saveTechnicalSheet(orderId, technicalSheet = {}) {
       },
       drawingLayout,
       layoutConfig,
+      enhancement: ['original','auto','maximum'].includes(technicalSheet.enhancement) ? technicalSheet.enhancement : 'auto',
       savedAt: new Date().toISOString(),
     },
     updatedAt: serverTimestamp(),
