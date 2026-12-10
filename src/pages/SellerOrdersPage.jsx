@@ -20,7 +20,7 @@ const APPROVAL_LABELS = {
   changes_requested: 'Alteração solicitada',
 };
 
-const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3', final: 'Arte final' };
+const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3', fourth: 'Foto 4', final: 'Arte final' };
 
 function formatDate(value) {
   const date = value?.toDate ? value.toDate() : value ? new Date(value) : null;
