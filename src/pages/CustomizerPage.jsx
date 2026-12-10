@@ -1,3 +1,4 @@
+import { changeLinkedColor, linkedRegionIds } from '../lib/linkedRegions';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import BackgroundRemovalDialog from '../components/BackgroundRemovalDialog';
@@ -16,7 +17,7 @@ import { createEmptySizeGrid, getSizeScaleLabel, getSizeScaleLabels, normalizeSi
 import { uploadClientLogo, uploadClientLogoOriginalPdf, uploadFinalRender } from '../lib/storageImages';
 import '../customer.css';
 
-const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3' };
+const VIEW_LABELS = { front: 'Foto 1', back: 'Foto 2', combined: 'Foto 3', fourth: 'Foto 4' };
 const COLOR_PRESETS = ['#ffffff', '#111827', '#0b2b52', '#2563eb', '#dc2626', '#16a34a', '#facc15', '#9ca3af'];
 const TEXT_FONT_OPTIONS = [
   ['Arial', 'Arial · limpa'],
@@ -38,7 +39,7 @@ const TEXT_SIZE_OPTIONS = [
 ];
 
 function availableViews(garment) {
-  return ['front', 'back', 'combined'].filter((key) => garment?.images?.[key]);
+  return ['front', 'back', 'combined', 'fourth'].filter((key) => garment?.images?.[key]);
 }
 
 function safeFileName(value) {
@@ -172,7 +173,7 @@ export default function CustomizerPage({ staffUser, isAdmin = false, logout }) {
   }
 
   function setColorWithHistory(regionId, color) {
-    const next = { ...colorChoices, [regionId]: color };
+    const next = changeLinkedColor(garment?.regions, colorChoices, regionId, color);
     undoStackRef.current.push({ type: 'color', previous: colorChoices, next });
     redoStackRef.current = [];
     setColorChoices(next);
@@ -180,8 +181,7 @@ export default function CustomizerPage({ staffUser, isAdmin = false, logout }) {
   }
 
   function resetRegionColor(regionId) {
-    const next = { ...colorChoices };
-    delete next[regionId];
+    const next = changeLinkedColor(garment?.regions, colorChoices, regionId, null);
     undoStackRef.current.push({ type: 'color', previous: colorChoices, next });
     redoStackRef.current = [];
     setColorChoices(next);
@@ -777,6 +777,7 @@ export default function CustomizerPage({ staffUser, isAdmin = false, logout }) {
           </div>
           {selectedRegion && !selectedRegion.locked && (
             <div className="selected-color-box color-box-v2">
+                  {linkedRegionIds(garment.regions, selectedRegion.id).length > 1 && <small>Cor sincronizada com {linkedRegionIds(garment.regions, selectedRegion.id).length} regiões vinculadas.</small>}
               <label>Cor de {selectedRegion.label}<input type="color" value={colorChoices[selectedRegion.id] ?? selectedRegion.defaultColor} onChange={(event) => setColorWithHistory(selectedRegion.id, event.target.value)} /></label>
               <div className="quick-color-palette">{COLOR_PRESETS.map((color) => <button key={color} type="button" title={color} style={{ background: color }} onClick={() => setColorWithHistory(selectedRegion.id, color)} />)}</div>
               <button type="button" className="mini-link" onClick={() => resetRegionColor(selectedRegion.id)}>Voltar à cor padrão</button>
