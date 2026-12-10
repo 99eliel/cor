@@ -411,7 +411,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
                     <div className="technical-sheet-garments technical-sheet-view-review">
                       {printViews.map(view => (
                         <div className="technical-view-review-item" key={view.key}>
-                          <PrintDrawing view={view} enhancement={rebuiltImages ? 'original' : enhancement} />
+                          <PrintDrawing view={view} enhancement={effectiveEnhancement} />
                           <strong>{view.label}</strong>
                         </div>
                       ))}
@@ -535,7 +535,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
           </div>
 
           <section className="technical-print-view-stage technical-print-view-stage-first">
-            <PrintDrawing view={printViews[0]} enhancement={rebuiltImages ? 'original' : enhancement} />
+            <PrintDrawing view={printViews[0]} enhancement={effectiveEnhancement} />
           </section>
 
           <footer className="technical-sheet-footer">
@@ -548,7 +548,7 @@ export default function TechnicalSheetPage({ isAdmin = false, logout }) {
         {printViews.slice(1).map(view => (
           <section className="technical-print-page technical-print-page-view" key={view.key}>
             <div className="technical-sheet-titlebar">{view.label}</div>
-            <section className="technical-print-view-stage"><PrintDrawing view={view} enhancement={rebuiltImages ? 'original' : enhancement} /></section>
+            <section className="technical-print-view-stage"><PrintDrawing view={view} enhancement={effectiveEnhancement} /></section>
             <footer className="technical-sheet-footer">
               <span>Pedido: {order.displayCode || order.id}</span>
               <span>{view.label}</span>
